@@ -67,6 +67,10 @@ action :remove do
       action :remove
     end
 
+    apt_preference new_resource.repo_name do
+      action :remove
+    end
+
     file new_resource.apt_keyring do
       action :delete
     end

@@ -17,6 +17,15 @@ describe 'helper methods' do
     end
   end
 
+  it 'preserves mirror directories with or without a trailing slash' do
+    allow(@mt).to receive(:node).and_return('kernel' => { 'machine' => 'x86_64' })
+    mirror = 'https://mirror.example.org/node/dist'
+    [mirror, "#{mirror}/"].each do |base|
+      expect(@mt.nodejs_source_url('24.0.0', base, nil)).to eq("#{mirror}/v24.0.0/node-v24.0.0.tar.gz")
+      expect(@mt.nodejs_binary_url('24.0.0', base, nil)).to eq("#{mirror}/v24.0.0/node-v24.0.0-linux-x64.tar.gz")
+    end
+  end
+
   describe 'npm_dist' do
     it 'should return a url if specified' do
       expect(@mt.npm_dist('latest', 'get it')['url']).to eq('get it')
@@ -82,6 +91,14 @@ describe 'helper methods' do
       allow_any_instance_of(Mixlib::ShellOut).to receive(:run_command).and_return(npmempty)
       expect(@mt.npm_package_installed?('xss')).to be_falsy
     end
+    it 'does not accept missing or invalid dependencies as installed' do
+      %w(missing invalid).each do |flag|
+        allow(@mt).to receive(:npm_list).and_return('dependencies' => { 'xss' => { flag => true } })
+        expect(@mt.npm_package_installed?('xss')).to be_falsey
+        expect(@mt.npm_package_installed?('xss', allow_invalid: true)).to eq(flag == 'invalid')
+      end
+    end
+
     it 'should return true checking package and version' do
       allow_any_instance_of(Mixlib::ShellOut).to receive(:run_command).and_return(npmxss)
       expect(@mt.npm_package_installed?('xss', '1.0.8')).to be_truthy

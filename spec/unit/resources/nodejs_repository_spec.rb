@@ -38,6 +38,7 @@ describe 'nodejs_repository' do
       end
     end
 
+    it { is_expected.to remove_apt_preference('nodesource') }
     it { is_expected.to remove_apt_repository('nodesource') }
     it { is_expected.to delete_file('/etc/apt/keyrings/nodesource.asc') }
   end

@@ -7,7 +7,7 @@ Configures NodeSource package repositories.
 | Action    | Description                                                |
 | --------- | ---------------------------------------------------------- |
 | `:create` | Creates the NodeSource repository. Default.                |
-| `:remove` | Removes the NodeSource repository and managed APT keyring. |
+| `:remove` | Removes repository, APT preference and keyring.            |
 
 ## Properties
 

@@ -73,11 +73,11 @@ module NodeJs
     end
 
     def nodejs_source_url(version, prefix_url, source_url)
-      source_url || ::URI.join(prefix_url, "v#{version}/", "node-v#{version}.tar.gz").to_s
+      source_url || ::URI.join("#{prefix_url.delete_suffix('/')}/", "v#{version}/", "node-v#{version}.tar.gz").to_s
     end
 
     def nodejs_binary_url(version, prefix_url, binary_url)
-      binary_url || ::URI.join(prefix_url, "v#{version}/", "node-v#{version}-linux-#{nodejs_arch}.tar.gz").to_s
+      binary_url || ::URI.join("#{prefix_url.delete_suffix('/')}/", "v#{version}/", "node-v#{version}-linux-#{nodejs_arch}.tar.gz").to_s
     end
 
     def npm_dist(version, url = nil)
@@ -91,12 +91,14 @@ module NodeJs
       ret
     end
 
-    def npm_list(package, path = nil, environment = {}, timeout = nil)
+    def npm_list(package, path = nil, environment = {}, timeout = nil, user: nil, group: nil)
       require 'json'
       args = ['npm', 'list', package, '-json']
       args << '-global' unless path
       options = { cwd: path, environment: environment }
       options[:timeout] = timeout if timeout
+      options[:user] = user if user
+      options[:group] = group if group
       cmd = Mixlib::ShellOut.new(*args, **options)
 
       begin
@@ -124,11 +126,13 @@ module NodeJs
       (version ? list[package]['version'] == version : true)
     end
 
-    def npm_package_installed?(package, version = nil, path = nil, environment = {}, timeout = nil)
-      list = npm_list(package, path, environment, timeout)['dependencies']
-      # Return true if package installed and installed to good version
-      # see if we really want to add the url check
-      !list.nil? && list.key?(package) && version_valid?(list, package, version) && url_valid?(list, package)
+    def npm_package_installed?(package, version = nil, path = nil, environment = {}, timeout = nil, user: nil, group: nil, allow_invalid: false)
+      list = npm_list(package, path, environment, timeout, user: user, group: group)['dependencies']
+      entry = list && list[package]
+      return false unless entry.is_a?(Hash)
+      return false if entry['missing'] || (entry['invalid'] && !allow_invalid)
+
+      version_valid?(list, package, version) && url_valid?(list, package)
     end
   end
 end

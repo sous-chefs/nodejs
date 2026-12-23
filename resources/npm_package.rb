@@ -12,6 +12,7 @@ property :version, String
 property :path, String
 property :url, String
 property :json, [String, true, false]
+property :registry, String
 property :npm_token, String, sensitive: true
 property :options, Array, default: []
 property :user, String
@@ -64,7 +65,7 @@ action :uninstall do
     timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
-    only_if { package_installed? }
+    only_if { package_installed?(:remove) }
   end
 end
 
@@ -78,7 +79,7 @@ action :remove do
     timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
-    only_if { package_installed? }
+    only_if { package_installed?(:remove) }
   end
 end
 
@@ -89,16 +90,18 @@ action_class do
     env_vars = {}
     env_vars['HOME'] = ::Dir.home(new_resource.user) if new_resource.user
     env_vars['USER'] = new_resource.user if new_resource.user
+    env_vars['npm_config_registry'] = new_resource.registry if new_resource.registry
     env_vars['NPM_TOKEN'] = new_resource.npm_token if new_resource.npm_token
     env_vars['NODE_ENV'] = new_resource.node_env if new_resource.node_env
 
     env_vars
   end
 
-  def package_installed?
+  def package_installed?(operation = :install)
     return new_resource.path && ::File.directory?(::File.join(new_resource.path, 'node_modules')) if new_resource.json == true
 
-    new_resource.package && npm_package_installed?(new_resource.package, new_resource.version, new_resource.path, npm_env_vars, new_resource.timeout)
+    npm_package_installed?(new_resource.package, new_resource.version, new_resource.path, npm_env_vars, new_resource.timeout,
+                           user: new_resource.user, group: new_resource.group, allow_invalid: operation == :remove)
   end
 
   def package_json_installed?
@@ -119,6 +122,7 @@ action_class do
       path = ::File.join(new_resource.path, name)
       Digest::SHA256.file(path).hexdigest if ::File.file?(path)
     end
+    files << new_resource.registry if new_resource.registry
     Digest::SHA256.hexdigest([*files, new_resource.node_env, new_resource.ci, *new_resource.options].join("\0"))
   end
 
