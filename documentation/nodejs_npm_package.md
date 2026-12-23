@@ -25,7 +25,7 @@ Installs or removes an npm package. The legacy `nodejs_npm` alias is retained.
 | `group`       | String              | `nil`         | Group for the npm command.                                              |
 | `live_stream` | true, false         | `false`       | Streams npm output to the Chef log.                                     |
 | `node_env`    | String              | `nil`         | `NODE_ENV` value for the npm command.                                   |
-| `auto_update` | true, false         | `false` for json true, otherwise `true`        | When false, skips install if the matching package is already installed. |
+| `auto_update` | true, false         | `true`        | Skip when already installed if false. See project defaults below.       |
 
 ## Examples
 

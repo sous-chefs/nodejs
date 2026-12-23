@@ -7,7 +7,7 @@ Ensures npm is available through the embedded Node.js npm or installs npm from s
 | Action     | Description                                       |
 | ---------- | ------------------------------------------------- |
 | `:install` | Installs npm. Default.                            |
-| `:remove`  | Removes the managed source links and retains cached builds. |
+| `:remove`  | Removes managed source links.                     |
 
 ## Properties
 
@@ -21,7 +21,7 @@ Ensures npm is available through the embedded Node.js npm or installs npm from s
 | `npm_version`         | String               | `'latest'`                     | npm version resolved from the npm registry for source installs. |
 | `npm_url`             | String, nil          | `nil`                          | Override npm tarball URL.                                       |
 | `npm_checksum`        | String, nil          | `nil`                          | Optional npm tarball checksum.                                  |
-| `make_threads`        | Integer, String, nil | CPU count                      | Retained for compatibility. Registry tarballs need no make step.                         |
+| `make_threads`        | Integer, String, nil | CPU count                      | Unused for npm registry archives.                               |
 
 ## Examples
 
