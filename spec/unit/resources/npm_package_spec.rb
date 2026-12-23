@@ -64,6 +64,21 @@ describe 'npm_package' do
     end
   end
 
+  context 'when removing an invalid dependency' do
+    recipe do
+      npm_package 'express' do
+        action :remove
+      end
+    end
+
+    it 'keeps invalid packages eligible for removal' do
+      stubs_for_provider('npm_package[express]') do |provider|
+        allow(provider).to receive(:npm_list).and_return('dependencies' => { 'express' => { 'invalid' => true } })
+      end
+      is_expected.to run_execute('uninstall NPM package express')
+    end
+  end
+
   context 'install a global package' do
     recipe do
       npm_package 'express'

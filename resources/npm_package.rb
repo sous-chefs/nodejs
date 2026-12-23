@@ -65,7 +65,7 @@ action :uninstall do
     timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
-    only_if { package_installed?(allow_invalid: true) }
+    only_if { package_installed?(:remove) }
   end
 end
 
@@ -79,7 +79,7 @@ action :remove do
     timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
-    only_if { package_installed?(allow_invalid: true) }
+    only_if { package_installed?(:remove) }
   end
 end
 
@@ -97,11 +97,11 @@ action_class do
     env_vars
   end
 
-  def package_installed?(allow_invalid: false)
+  def package_installed?(operation = :install)
     return new_resource.path && ::File.directory?(::File.join(new_resource.path, 'node_modules')) if new_resource.json == true
 
     npm_package_installed?(new_resource.package, new_resource.version, new_resource.path, npm_env_vars, new_resource.timeout,
-                           user: new_resource.user, group: new_resource.group, allow_invalid: allow_invalid)
+                           user: new_resource.user, group: new_resource.group, allow_invalid: operation == :remove)
   end
 
   def package_json_installed?
