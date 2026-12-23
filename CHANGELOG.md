@@ -4,6 +4,14 @@ Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [11.1.0](https://github.com/sous-chefs/nodejs/compare/v11.0.2...v11.1.0) (2026-12-23)
+
+
+### Features
+
+* configure npm registries and reconcile dependencies ([#328](https://github.com/sous-chefs/nodejs/issues/328)) ([c2c757f](https://github.com/sous-chefs/nodejs/commit/c2c757f60e6433804a5f63c67bea5341d2719929))
+* reconcile Node.js versions and npm project installs ([#326](https://github.com/sous-chefs/nodejs/issues/326)) ([6d83771](https://github.com/sous-chefs/nodejs/commit/6d83771fbcd2d7cff8b9eb4ab9f67d8175dfd0f3))
+
 ## [11.0.2](https://github.com/sous-chefs/nodejs/compare/v11.0.1...v11.0.2) (2026-12-08)
 
 
