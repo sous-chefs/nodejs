@@ -42,6 +42,28 @@ describe 'npm_package' do
     it { expect { chef_run }.to raise_error(/ci requires json true/) }
   end
 
+  context 'install as an application account with a custom registry' do
+    recipe do
+      npm_package 'express' do
+        user 'app'
+        group 'web'
+        registry 'https://npm.example.org/'
+        auto_update false
+      end
+    end
+
+    it 'runs the installed check and installation with the same account and registry' do
+      allow(Dir).to receive(:home).and_call_original
+      allow(Dir).to receive(:home).with('app').and_return('/home/app')
+      env = { 'USER' => 'app', 'HOME' => '/home/app', 'npm_config_registry' => 'https://npm.example.org/' }
+      allow(Mixlib::ShellOut).to receive(:new).and_call_original
+      expect(Mixlib::ShellOut).to receive(:new).with('npm', 'list', 'express', '-json', '-global',
+                                                    hash_including(user: 'app', group: 'web', environment: env))
+                                               .and_return(double(run_command: double(stdout: '{}')))
+      is_expected.to run_execute('install NPM package express').with(user: 'app', group: 'web', environment: env)
+    end
+  end
+
   context 'install a global package' do
     recipe do
       npm_package 'express'
