@@ -24,20 +24,38 @@ action :install do
     only_if { new_resource.install_node }
   end
 
-  ark 'npm' do
-    url lazy { npm_dist(new_resource.npm_version, new_resource.npm_url)['url'] }
-    checksum new_resource.npm_checksum if new_resource.npm_checksum
-    version lazy { npm_dist(new_resource.npm_version, new_resource.npm_url)['version'] || new_resource.npm_version }
-    make_opts ["-j #{new_resource.make_threads || default_make_threads}"]
-    action :install_with_make
-    only_if { new_resource.install_method == 'source' }
+  if new_resource.install_method == 'source'
+    dist = npm_dist(new_resource.npm_version, new_resource.npm_url)
+    ark 'npm' do
+      url dist.fetch('url')
+      checksum new_resource.npm_checksum if new_resource.npm_checksum
+      version dist['version'] || new_resource.npm_version
+      home_dir '/usr/local/nodejs-npm'
+      extension 'tar.gz'
+      action :install
+    end
+
+    %w(npm npx).each do |tool|
+      link "/usr/local/bin/#{tool}" do
+        to "/usr/local/nodejs-npm/bin/#{tool}-cli.js"
+      end
+    end
   end
 end
 
 action :remove do
-  ark 'npm' do
-    action :remove
-    only_if { new_resource.install_method == 'source' }
+  if new_resource.install_method == 'source'
+    %w(npm npx).each do |tool|
+      target = "/usr/local/bin/#{tool}"
+      link target do
+        action :delete
+        only_if { ::File.symlink?(target) && ::File.readlink(target) == "/usr/local/nodejs-npm/bin/#{tool}-cli.js" }
+      end
+    end
+    link '/usr/local/nodejs-npm' do
+      action :delete
+      only_if { ::File.symlink?('/usr/local/nodejs-npm') && ::File.readlink('/usr/local/nodejs-npm').start_with?('/usr/local/npm-') }
+    end
   end
 end
 

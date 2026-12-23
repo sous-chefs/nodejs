@@ -57,9 +57,9 @@ module NodeJs
       case machine
       when /armv6l/
         'arm-pi'
-      when /aarch64/
+      when /aarch64|arm64/i
         'arm64'
-      when /x86_64/
+      when /x86_64|amd64/i
         'x64'
       when /\d86/
         'x86'
@@ -86,16 +86,18 @@ module NodeJs
       require 'open-uri'
       require 'json'
       result = JSON.parse(URI.parse("https://registry.npmjs.org/npm/#{version}").read, max_nesting: false)
-      ret = { 'url' => result['dist']['tarball'], 'version' => result['_npmVersion'], 'shasum' => result['dist']['shasum'] }
+      ret = { 'url' => result['dist']['tarball'], 'version' => result.fetch('version'), 'shasum' => result['dist']['shasum'] }
       Chef::Log.debug("Npm dist #{ret}")
       ret
     end
 
-    def npm_list(package, path = nil, environment = {})
+    def npm_list(package, path = nil, environment = {}, timeout = nil)
       require 'json'
       args = ['npm', 'list', package, '-json']
       args << '-global' unless path
-      cmd = Mixlib::ShellOut.new(*args, cwd: path, environment: environment)
+      options = { cwd: path, environment: environment }
+      options[:timeout] = timeout if timeout
+      cmd = Mixlib::ShellOut.new(*args, **options)
 
       begin
         JSON.parse(cmd.run_command.stdout, max_nesting: false)
@@ -122,8 +124,8 @@ module NodeJs
       (version ? list[package]['version'] == version : true)
     end
 
-    def npm_package_installed?(package, version = nil, path = nil, environment = {})
-      list = npm_list(package, path, environment)['dependencies']
+    def npm_package_installed?(package, version = nil, path = nil, environment = {}, timeout = nil)
+      list = npm_list(package, path, environment, timeout)['dependencies']
       # Return true if package installed and installed to good version
       # see if we really want to add the url check
       !list.nil? && list.key?(package) && version_valid?(list, package, version) && url_valid?(list, package)

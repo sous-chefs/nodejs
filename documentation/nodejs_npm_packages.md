@@ -26,3 +26,6 @@ nodejs_npm_packages 'application packages' do
   ]
 end
 ```
+
+Bulk removal respects each package's path, user, environment and options.
+The resource's remove action takes precedence over individual actions.

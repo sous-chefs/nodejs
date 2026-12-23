@@ -48,3 +48,18 @@ nodejs_install 'nodejs from binary' do
   install_method 'binary'
 end
 ```
+
+## Selecting an installation
+
+For package installs, `version` selects the NodeSource major repository.
+Use `package_versions 'nodejs' => '22.1.0-1nodesource1'` with `version '22.1.0'`
+to pin the complete package release when available. Use the package manager's
+normal options if a downgrade requires explicit approval.
+
+Set `binary_checksum` to the SHA256 of a custom `binary_url`. It takes
+precedence over the architecture map. AMD64 and ARM64 aliases resolve to
+the same Linux binaries as x86_64 and aarch64.
+
+Source builds keep separate versioned directories in the Chef cache.
+Returning to a previously built release runs make install when the active
+/usr/local/bin/node differs.

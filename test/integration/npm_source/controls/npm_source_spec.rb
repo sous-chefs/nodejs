@@ -8,7 +8,8 @@ control 'nodejs-npm-source-01' do
     its('exit_status') { should eq 0 }
   end
 
-  describe command('npm -v') do
+  describe command('/usr/local/bin/npm -v') do
+    its('stdout') { should match /^11\.6\.2$/ }
     its('exit_status') { should eq 0 }
   end
 
