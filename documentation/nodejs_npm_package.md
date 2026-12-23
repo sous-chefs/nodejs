@@ -25,7 +25,7 @@ Installs or removes an npm package. The legacy `nodejs_npm` alias is retained.
 | `group`       | String              | `nil`         | Group for the npm command.                                              |
 | `live_stream` | true, false         | `false`       | Streams npm output to the Chef log.                                     |
 | `node_env`    | String              | `nil`         | `NODE_ENV` value for the npm command.                                   |
-| `auto_update` | true, false         | `true`        | When false, skips install if the matching package is already installed. |
+| `auto_update` | true, false         | `false` for json true, otherwise `true`        | When false, skips install if the matching package is already installed. |
 
 ## Examples
 
@@ -47,3 +47,13 @@ end
 
 Use npm's `github:owner/repo` form for GitHub sources. The legacy
 `github owner/repo` form is still accepted.
+
+## Project installs
+
+With `json true`, provide a project `path`. The default `auto_update` for
+projects is false. Changed manifests, lockfiles, .npmrc, NODE_ENV or options
+trigger installation. A failed `npm ls --depth=0` check repairs missing
+dependencies. Set `auto_update true` to reinstall every converge.
+
+Use `ci true` with `json true` to run npm ci against a committed lockfile.
+Set `timeout` to a positive number of seconds for npm install, ci or uninstall.

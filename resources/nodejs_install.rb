@@ -8,6 +8,8 @@ use '_partial/_nodejs'
 property :install_method, String, equal_to: %w(package binary source chocolatey)
 property :install_repository, [true, false], default: true
 property :packages, [Array, nil], default: nil
+property :package_versions, Hash, default: {}
+property :binary_checksum, String, regex: /\A[0-9a-f]{64}\z/
 property :package_action, [Symbol, String], default: :install
 property :package_options, [String, nil]
 property :disable_dnf_module, [true, false], default: true
@@ -42,6 +44,7 @@ action :install do
 
     resolved_packages.each do |pkg|
       package pkg do
+        version new_resource.package_versions[pkg] if new_resource.package_versions[pkg]
         action new_resource.package_action.to_sym
         options new_resource.package_options if new_resource.package_options
       end
@@ -52,7 +55,11 @@ action :install do
     ark 'nodejs-binary' do
       url nodejs_binary_url(new_resource.version, new_resource.prefix_url, new_resource.binary_url)
       version new_resource.version
-      checksum nodejs_binary_checksum(new_resource.binary_checksums) unless new_resource.binary_url
+      if new_resource.binary_checksum
+        checksum new_resource.binary_checksum
+      elsif !new_resource.binary_url
+        checksum nodejs_binary_checksum(new_resource.binary_checksums)
+      end
       has_binaries %w(bin/node bin/npm bin/npx)
       append_env_path new_resource.append_env_path
       action :install
@@ -78,13 +85,24 @@ action :install do
       only_if { ::File.exist?('/usr/bin/python3') }
     end
 
+    # Ark skips make when both the archive and build directory are cached.
+    # Reinstall an already compiled version when switching back to it.
+    build = ::File.join(Chef::Config[:file_cache_path], "nodejs-source-#{new_resource.version}")
     ark 'nodejs-source' do
+      path build
       url nodejs_source_url(new_resource.version, new_resource.prefix_url, new_resource.source_url)
       version new_resource.version
       checksum new_resource.source_checksum if new_resource.source_checksum
       make_opts ["-j #{new_resource.make_threads || default_make_threads}"]
       environment(PYTHON: 'python3')
       action :install_with_make
+    end
+
+    execute 'reactivate cached Node.js build' do
+      cwd build
+      command %w(make install)
+      environment 'PYTHON' => 'python3'
+      only_if { ::File.executable?(::File.join(build, 'out/Release/node')) && !active_node_version? }
     end
   when 'chocolatey'
     chocolatey_package new_resource.chocolatey_package_name do
@@ -124,6 +142,11 @@ end
 
 action_class do
   include NodeJs::Helper
+
+  def active_node_version?
+    binary = '/usr/local/bin/node'
+    ::File.executable?(binary) && shell_out(binary, '--version').stdout.strip == "v#{new_resource.version}"
+  end
 
   def requested_install_method
     new_resource.install_method || default_install_method

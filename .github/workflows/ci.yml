@@ -46,6 +46,9 @@ jobs:
           - "npm-embedded"
           - "package"
           - "source"
+        include:
+          - os: "ubuntu-2404"
+            suite: "npm-source"
         exclude:
           - os: "amazonlinux-2023"
             suite: "source"

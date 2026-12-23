@@ -6,6 +6,42 @@ describe 'npm_package' do
   step_into :npm_package, :nodejs_npm
   platform 'ubuntu', '24.04'
 
+  context 'with a locked project' do
+    recipe do
+      npm_package 'application' do
+        path '/opt/fixture'
+        json true
+        ci true
+        timeout 180
+      end
+    end
+
+    it { is_expected.to run_execute('install NPM package application').with(command: %w(npm ci), cwd: '/opt/fixture', timeout: 180) }
+
+    it 'skips an unchanged project with satisfied dependencies' do
+      allow(File).to receive(:directory?).and_call_original
+      allow(File).to receive(:directory?).with('/opt/fixture/node_modules').and_return(true)
+      allow(File).to receive(:file?).and_call_original
+      allow(File).to receive(:file?).with(/npm-project-/).and_return(true)
+      allow(File).to receive(:read).and_call_original
+      allow(File).to receive(:read).with(/npm-project-/).and_return(Digest::SHA256.hexdigest([nil, nil, nil, nil, nil, true].join("\0")))
+      stubs_for_provider('npm_package[application]') do |provider|
+        allow(provider).to receive(:shell_out).with('npm', 'ls', '--depth=0', hash_including(timeout: 180)).and_return(double(exitstatus: 0))
+      end
+      is_expected.not_to run_execute('install NPM package application')
+    end
+  end
+
+  context 'with invalid CI configuration' do
+    recipe do
+      npm_package 'application' do
+        ci true
+      end
+    end
+
+    it { expect { chef_run }.to raise_error(/ci requires json true/) }
+  end
+
   context 'install a global package' do
     recipe do
       npm_package 'express'

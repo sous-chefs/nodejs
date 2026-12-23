@@ -54,6 +54,34 @@ describe 'nodejs_install' do
     it { is_expected.to install_package('nodejs-devel') }
   end
 
+  context 'with exact package versions' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      nodejs_install 'pin' do
+        package_versions 'nodejs' => '22.1.0-1nodesource1'
+        version '22.1.0'
+      end
+    end
+
+    it { is_expected.to install_package('nodejs').with(version: '22.1.0-1nodesource1') }
+    it { is_expected.to create_nodejs_repository('nodesource').with(node_major: '22') }
+  end
+
+  context 'with a custom binary mirror' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      nodejs_install 'mirror' do
+        install_method 'binary'
+        binary_url 'https://example.org/node.tar.gz'
+        binary_checksum 'a' * 64
+      end
+    end
+
+    it { is_expected.to install_ark('nodejs-binary').with(checksum: 'a' * 64) }
+  end
+
   context 'binary install' do
     platform 'ubuntu', '24.04'
 
@@ -88,6 +116,13 @@ describe 'nodejs_install' do
     it { is_expected.to install_package('python3') }
     it { is_expected.to create_link('/usr/local/bin/python') }
     it { is_expected.to install_with_make_ark('nodejs-source') }
+
+    it 'reactivates an existing build when another version is installed' do
+      allow(File).to receive(:executable?).and_call_original
+      allow(File).to receive(:executable?).with(%r{out/Release/node$}).and_return(true)
+      allow(File).to receive(:executable?).with('/usr/local/bin/node').and_return(false)
+      is_expected.to run_execute('reactivate cached Node.js build').with(command: %w(make install))
+    end
   end
 
   context 'source install on rocky linux' do

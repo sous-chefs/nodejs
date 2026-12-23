@@ -26,10 +26,14 @@ end
 action :remove do
   new_resource.packages.each do |pkg|
     package_properties = normalize_package(pkg)
-    pkg_name = package_properties[:package]
+    pkg_name = package_properties.delete(:package)
+    package_properties.delete(:action)
 
     npm_package "nodejs_npm-#{pkg_name}-remove" do
       package pkg_name
+      package_properties.each do |property_name, property_value|
+        send(property_name, property_value)
+      end
       action :remove
     end
   end

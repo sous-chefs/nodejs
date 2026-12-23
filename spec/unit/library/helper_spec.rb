@@ -10,13 +10,24 @@ describe 'helper methods' do
     @mt = MT.new
   end
 
+  it 'normalizes architecture aliases for binary URLs and checksums' do
+    %w(AMD64 arm64).zip(%w(x64 arm64)).each do |machine, arch|
+      allow(@mt).to receive(:node).and_return('kernel' => { 'machine' => machine })
+      expect(@mt.nodejs_arch).to eq(arch)
+    end
+  end
+
   describe 'npm_dist' do
     it 'should return a url if specified' do
       expect(@mt.npm_dist('latest', 'get it')['url']).to eq('get it')
     end
 
     it 'should return a url based on the version' do
-      expect(@mt.npm_dist('6.14.8')['url']).to eq('https://registry.npmjs.org/npm/-/npm-6.14.8.tgz')
+      url = 'https://registry.npmjs.org/npm/-/npm-6.14.8.tgz'
+      payload = { 'dist' => { 'tarball' => url }, 'version' => '6.14.8', '_npmVersion' => '5.0.0' }
+      allow(URI).to receive(:parse).and_call_original
+      allow(URI).to receive(:parse).with('https://registry.npmjs.org/npm/6.14.8').and_return(double(read: JSON.generate(payload)))
+      expect(@mt.npm_dist('6.14.8')).to include('url' => url, 'version' => '6.14.8')
     end
   end
 

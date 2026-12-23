@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'digest'
+
 provides :npm_package
 unified_mode true
 
@@ -16,20 +18,39 @@ property :user, String
 property :group, String
 property :live_stream, [false, true], default: false
 property :node_env, String
-property :auto_update, [true, false], default: true
+property :auto_update, [true, false], default: lazy { json != true }
+property :ci, [true, false], default: false
+property :timeout, Integer, callbacks: { 'must be positive' => proc(&:positive?) }
 
 default_action :install
 
 action :install do
+  if new_resource.ci && new_resource.json != true
+    raise ArgumentError, 'ci requires json true'
+  end
+  if new_resource.json == true && new_resource.path.to_s.empty?
+    raise ArgumentError, 'json true requires a project path'
+  end
+
+  operation = new_resource.ci ? 'ci' : 'install'
   execute "install NPM package #{new_resource.package}" do
     cwd new_resource.path
-    command ['npm', 'install', *npm_options]
+    command ['npm', operation, *npm_options]
     user new_resource.user
     group new_resource.group
     environment npm_env_vars
+    timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
-    not_if { no_auto_update? && package_installed? }
+    not_if { no_auto_update? && (new_resource.json == true ? package_json_installed? : package_installed?) }
+  end
+
+  if new_resource.json == true
+    file project_marker do
+      content lazy { project_fingerprint }
+      mode '0600'
+      backup false
+    end
   end
 end
 
@@ -40,6 +61,7 @@ action :uninstall do
     user new_resource.user
     group new_resource.group
     environment npm_env_vars
+    timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
     only_if { package_installed? }
@@ -53,6 +75,7 @@ action :remove do
     user new_resource.user
     group new_resource.group
     environment npm_env_vars
+    timeout new_resource.timeout if new_resource.timeout
     live_stream new_resource.live_stream
     sensitive true if new_resource.npm_token
     only_if { package_installed? }
@@ -73,13 +96,30 @@ action_class do
   end
 
   def package_installed?
-    return package_json_installed? if new_resource.json == true
+    return new_resource.path && ::File.directory?(::File.join(new_resource.path, 'node_modules')) if new_resource.json == true
 
-    new_resource.package && npm_package_installed?(new_resource.package, new_resource.version, new_resource.path, npm_env_vars)
+    new_resource.package && npm_package_installed?(new_resource.package, new_resource.version, new_resource.path, npm_env_vars, new_resource.timeout)
   end
 
   def package_json_installed?
-    new_resource.path && ::File.exist?(::File.join(new_resource.path, 'node_modules'))
+    return false unless new_resource.path && ::File.directory?(::File.join(new_resource.path, 'node_modules'))
+    return false unless ::File.file?(project_marker) && ::File.read(project_marker) == project_fingerprint
+
+    options = { cwd: new_resource.path, user: new_resource.user, group: new_resource.group, environment: npm_env_vars }
+    options[:timeout] = new_resource.timeout if new_resource.timeout
+    shell_out('npm', 'ls', '--depth=0', **options).exitstatus.zero?
+  end
+
+  def project_marker
+    ::File.join(Chef::Config[:file_cache_path], "npm-project-#{Digest::SHA256.hexdigest(new_resource.path)}")
+  end
+
+  def project_fingerprint
+    files = %w(package.json package-lock.json npm-shrinkwrap.json .npmrc).map do |name|
+      path = ::File.join(new_resource.path, name)
+      Digest::SHA256.file(path).hexdigest if ::File.file?(path)
+    end
+    Digest::SHA256.hexdigest([*files, new_resource.node_env, new_resource.ci, *new_resource.options].join("\0"))
   end
 
   def no_auto_update?
