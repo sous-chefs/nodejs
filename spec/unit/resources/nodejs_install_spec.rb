@@ -54,6 +54,53 @@ describe 'nodejs_install' do
     it { is_expected.to install_package('nodejs-devel') }
   end
 
+  context 'selecting a named repository and individual package policies' do
+    platform 'rocky', '9'
+
+    recipe do
+      nodejs_install 'runtime' do
+        repository_name 'runtime'
+        repository_major 22
+        disable_dnf_module false
+        package_actions 'nodejs' => 'upgrade'
+        package_options '--best'
+        package_options_by_name 'nodejs-devel' => '--nobest'
+      end
+    end
+
+    it { is_expected.to create_yum_repository('runtime-nodejs').with(baseurl: 'https://rpm.nodesource.com/pub_22.x/nodistro/nodejs/$basearch') }
+    it { is_expected.to upgrade_package('nodejs').with(options: ['--best']) }
+    it { is_expected.to install_package('nodejs-devel').with(options: ['--nobest']) }
+  end
+
+  context 'removing packages with a named repository' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      nodejs_install 'runtime' do
+        repository_name 'runtime'
+        action :remove
+      end
+    end
+
+    it { is_expected.to remove_apt_repository('runtime') }
+    it { is_expected.to delete_file('/etc/apt/keyrings/runtime.asc') }
+    it { is_expected.not_to delete_file('/etc/apt/keyrings/nodesource.asc') }
+  end
+
+  context 'using distribution packages on rocky linux' do
+    platform 'rocky', '9'
+
+    recipe do
+      nodejs_install 'distro' do
+        install_repository false
+      end
+    end
+
+    it { is_expected.not_to disable_dnf_module('nodejs') }
+    it { is_expected.to install_package('npm') }
+  end
+
   context 'with exact package versions' do
     platform 'ubuntu', '24.04'
 

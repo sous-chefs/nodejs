@@ -19,7 +19,7 @@ Installs Node.js from packages, official binaries, source, or Chocolatey.
 | `packages`                | Array, nil           | platform default               | Package names to install for package installs.               |
 | `package_action`          | Symbol, String       | `:install`                     | Action passed to package resources.                          |
 | `package_options`         | String, nil          | `nil`                          | Options passed to package resources.                         |
-| `disable_dnf_module`      | true, false          | `true`                         | Disables the distro Node.js DNF module on EL/Fedora 8+.      |
+| `disable_dnf_module`      | true, false          | `install_repository`           | Defaults to `install_repository` on EL/Fedora 8+.      |
 | `prefix_url`              | String               | `'<https://nodejs.org/dist/'`> | Mirror base URL with an optional trailing slash.             |
 | `source_url`              | String, nil          | `nil`                          | Override URL for source installs.                            |
 | `source_checksum`         | String, nil          | official v24.15.0 checksum     | Source tarball checksum.                                     |
@@ -63,3 +63,25 @@ the same Linux binaries as x86_64 and aarch64.
 Source builds keep separate versioned directories in the Chef cache.
 Returning to a previously built release runs make install when the active
 /usr/local/bin/node differs.
+
+Use `repository_name` to manage a named source across installation and removal.
+On Debian and Ubuntu, use names that remain distinct after Chef replaces
+dots with underscores in APT preference filenames. For example, `runtime.22`
+and `runtime_22` share a preference file and cannot be managed independently.
+The repository's APT keyring uses the same name under `/etc/apt/keyrings`. The default
+name is `nodesource`. Set `repository_major` to select a major stream
+independently of the upstream archive version. Distribution-only installs
+preserve their DNF module by default. Set `disable_dnf_module true` to override.
+
+Use `package_actions` to upgrade the runtime independently of development
+packages. Use `package_options_by_name` for provider flags that apply only
+to specific packages. Each hash uses string package names and falls back to
+the corresponding `package_action` or `package_options` setting.
+
+```ruby
+nodejs_install 'runtime' do
+  repository_major 22
+  package_actions 'nodejs' => :upgrade
+  package_options_by_name 'nodejs' => '--best'
+end
+```

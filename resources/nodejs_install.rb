@@ -8,11 +8,15 @@ use '_partial/_nodejs'
 property :install_method, String, equal_to: %w(package binary source chocolatey)
 property :install_repository, [true, false], default: true
 property :packages, [Array, nil], default: nil
+property :repository_name, String, default: 'nodesource', regex: /\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/
+property :repository_major, [String, Integer], callbacks: { 'must be a major version number' => proc { |v| v.to_s.match?(/\A[1-9]\d*\z/) } }
+property :package_actions, Hash, default: {}
+property :package_options_by_name, Hash, default: {}
 property :package_versions, Hash, default: {}
 property :binary_checksum, String, regex: /\A[0-9a-f]{64}\z/
 property :package_action, [Symbol, String], default: :install
 property :package_options, [String, nil]
-property :disable_dnf_module, [true, false], default: true
+property :disable_dnf_module, [true, false], default: lazy { install_repository }
 property :source_url, [String, nil]
 property :source_checksum, [String, nil], default: '729de494dd2872e5a3a6c32a1cd156a5413d4aca2772b2d873ee86bb5531bcd9'
 property :binary_url, [String, nil]
@@ -31,8 +35,9 @@ default_action :install
 action :install do
   case requested_install_method
   when 'package'
-    nodejs_repository 'nodesource' do
-      node_major node_major_from_version(new_resource.version)
+    nodejs_repository new_resource.repository_name do
+      apt_keyring "/etc/apt/keyrings/#{new_resource.repository_name}.asc"
+      node_major(new_resource.repository_major || node_major_from_version(new_resource.version))
       action :create
       only_if { new_resource.install_repository }
     end
@@ -43,10 +48,11 @@ action :install do
     end
 
     resolved_packages.each do |pkg|
+      pkg_options = new_resource.package_options_by_name.fetch(pkg, new_resource.package_options)
       package pkg do
         version new_resource.package_versions[pkg] if new_resource.package_versions[pkg]
-        action new_resource.package_action.to_sym
-        options new_resource.package_options if new_resource.package_options
+        action new_resource.package_actions.fetch(pkg, new_resource.package_action).to_sym
+        options pkg_options if pkg_options
       end
     end
   when 'binary'
@@ -121,7 +127,8 @@ action :remove do
       end
     end
 
-    nodejs_repository 'nodesource' do
+    nodejs_repository new_resource.repository_name do
+      apt_keyring "/etc/apt/keyrings/#{new_resource.repository_name}.asc"
       action :remove
       only_if { new_resource.install_repository }
     end
