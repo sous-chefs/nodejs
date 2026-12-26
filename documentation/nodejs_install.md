@@ -19,7 +19,7 @@ Installs Node.js from packages, official binaries, source, or Chocolatey.
 | `packages`                | Array, nil           | platform default               | Package names to install for package installs.               |
 | `package_action`          | Symbol, String       | `:install`                     | Action passed to package resources.                          |
 | `package_options`         | String, nil          | `nil`                          | Options passed to package resources.                         |
-| `disable_dnf_module`      | true, false          | `install_repository`           | Defaults to `install_repository` on EL/Fedora 8+.      |
+| `disable_dnf_module`      | true, false          | `install_repository`           | Defaults to `install_repository` on EL/Fedora 8+.            |
 | `prefix_url`              | String               | `'<https://nodejs.org/dist/'`> | Mirror base URL with an optional trailing slash.             |
 | `source_url`              | String, nil          | `nil`                          | Override URL for source installs.                            |
 | `source_checksum`         | String, nil          | official v24.15.0 checksum     | Source tarball checksum.                                     |
